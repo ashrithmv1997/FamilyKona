@@ -1,50 +1,122 @@
-const messages =
-document.getElementById("messages");
+const messages = document.getElementById("messages");
+const input = document.getElementById("messageInput");
+const sendBtn = document.getElementById("sendBtn");
 
-const input =
-document.getElementById("messageInput");
+// Replace with your Worker URL
+const WORKER_URL =
+  "wss://family-kona-api.ashrithmv.workers.dev";
 
-const sendBtn =
-document.getElementById("sendBtn");
+let ws;
 
-function addMessage(
-text,
-type="user"
-){
+function connect() {
 
-const div =
-document.createElement("div");
+  ws = new WebSocket(WORKER_URL);
 
-div.className =
-`message ${type}`;
+  ws.onopen = () => {
+    console.log("Connected to Family Kona");
+  };
 
-div.innerText = text;
+  ws.onmessage = (event) => {
 
-messages.appendChild(div);
+    const data = JSON.parse(event.data);
 
-messages.scrollTop =
-messages.scrollHeight;
+    addMessage(
+      data.user,
+      data.message,
+      "user"
+    );
+
+  };
+
+  ws.onclose = () => {
+
+    console.log(
+      "Disconnected. Reconnecting..."
+    );
+
+    setTimeout(
+      connect,
+      2000
+    );
+
+  };
 
 }
 
-sendBtn.onclick = () => {
+connect();
 
-const text =
-input.value.trim();
+const username =
+  localStorage.getItem("konaUser")
+  ||
+  prompt("Enter nickname");
 
-if(!text) return;
-
-addMessage(text,"me");
-
-input.value = "";
-
-setTimeout(()=>{
-
-addMessage(
-"🐨 Kona: Interesting nonsense detected.",
-"bot"
+localStorage.setItem(
+  "konaUser",
+  username
 );
 
-},500);
+function addMessage(
+  user,
+  text,
+  type
+) {
 
-};
+  const div =
+    document.createElement("div");
+
+  div.className =
+    `message ${type}`;
+
+  div.innerHTML = `
+    <b>${user}</b><br>
+    ${text}
+  `;
+
+  messages.appendChild(div);
+
+  messages.scrollTop =
+    messages.scrollHeight;
+
+}
+
+function sendMessage() {
+
+  const text =
+    input.value.trim();
+
+  if (!text) return;
+
+  addMessage(
+    username,
+    text,
+    "me"
+  );
+
+  ws.send(
+    JSON.stringify({
+      user: username,
+      message: text
+    })
+  );
+
+  input.value = "";
+
+}
+
+sendBtn.addEventListener(
+  "click",
+  sendMessage
+);
+
+input.addEventListener(
+  "keypress",
+  (e) => {
+
+    if (
+      e.key === "Enter"
+    ) {
+      sendMessage();
+    }
+
+  }
+);
